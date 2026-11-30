@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAF7F0"/>
+      <stop offset="100%" stop-color="#ECF1E6"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C9883A"/>
+      <stop offset="100%" stop-color="#8A5218"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3C8465"/>
+      <stop offset="100%" stop-color="#144A37"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg2)"/>
+  <circle cx="170" cy="120" r="130" fill="#E5ECDF" opacity="0.6"/>
+  <circle cx="630" cy="390" r="145" fill="#F2E6CE" opacity="0.5"/>
+
+  <!-- Stone pedestal -->
+  <rect x="175" y="365" width="450" height="36" rx="18" fill="#E6DFD1"/>
+  <rect x="195" y="357" width="410" height="12" rx="6" fill="#EFEAE0"/>
+
+  <!-- Botanical aloe & rosemary leaves behind -->
+  <path d="M295 360 C250 265, 250 185, 285 125 C315 190, 325 275, 325 360 Z" fill="url(#leaf)"/>
+  <path d="M320 360 C310 250, 335 160, 370 105 C382 175, 375 270, 355 360 Z" fill="#2A6D52"/>
+  <path d="M495 360 C535 280, 560 215, 550 155 C515 205, 485 280, 470 360 Z" fill="#4C9173"/>
+
+  <!-- Amber serum dropper bottle -->
+  <rect x="362" y="190" width="96" height="170" rx="18" fill="url(#amber)"/>
+  <rect x="372" y="232" width="76" height="92" rx="8" fill="#FBF8F0"/>
+  <line x1="388" y1="258" x2="432" y2="258" stroke="#144A37" stroke-width="3" stroke-linecap="round"/>
+  <line x1="388" y1="276" x2="424" y2="276" stroke="#B98A28" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="388" y1="292" x2="416" y2="292" stroke="#B8C4B6" stroke-width="2.5" stroke-linecap="round"/>
+  <rect x="386" y="162" width="48" height="30" rx="6" fill="#1F2E28"/>
+  <path d="M398 162 V132 C398 120 422 120 422 132 V162 Z" fill="#1F2E28"/>
+
+  <!-- Golden botanical drop & hair/skin glow rings -->
+  <path d="M510 218 C510 218 532 246 532 260 C532 272 522 282 510 282 C498 282 488 272 488 260 C488 246 510 218 510 218 Z" fill="#D8B155"/>
+  <circle cx="510" cy="256" r="44" stroke="#D8B155" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.7"/>
+</svg>

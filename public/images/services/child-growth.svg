@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAF7F0"/>
+      <stop offset="100%" stop-color="#EBF1E5"/>
+    </linearGradient>
+    <linearGradient id="sprout" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#144A37"/>
+      <stop offset="100%" stop-color="#3E8667"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg3)"/>
+  <circle cx="650" cy="120" r="135" fill="#F2E6CE" opacity="0.55"/>
+  <circle cx="150" cy="390" r="125" fill="#DCE7D5" opacity="0.55"/>
+
+  <!-- Wooden height ruler -->
+  <rect x="245" y="85" width="76" height="335" rx="14" fill="#E6D8BE" stroke="#CBB996" stroke-width="2"/>
+  <line x1="292" y1="120" x2="321" y2="120" stroke="#9C721F" stroke-width="3" stroke-linecap="round"/>
+  <line x1="302" y1="155" x2="321" y2="155" stroke="#9C721F" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="292" y1="190" x2="321" y2="190" stroke="#9C721F" stroke-width="3" stroke-linecap="round"/>
+  <line x1="302" y1="225" x2="321" y2="225" stroke="#9C721F" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="292" y1="260" x2="321" y2="260" stroke="#9C721F" stroke-width="3" stroke-linecap="round"/>
+  <line x1="302" y1="295" x2="321" y2="295" stroke="#9C721F" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="292" y1="330" x2="321" y2="330" stroke="#9C721F" stroke-width="3" stroke-linecap="round"/>
+  <line x1="302" y1="365" x2="321" y2="365" stroke="#9C721F" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- Rising milestone steps & botanical sprout -->
+  <rect x="370" y="310" width="54" height="110" rx="12" fill="#DCE5D4"/>
+  <rect x="444" y="250" width="54" height="170" rx="12" fill="#BDD1BA"/>
+  <rect x="518" y="185" width="54" height="235" rx="12" fill="#18513D"/>
+
+  <!-- Growing plant / sprout at peak -->
+  <path d="M545 185 V125" stroke="#18513D" stroke-width="4" stroke-linecap="round"/>
+  <path d="M545 152 C515 148, 498 128, 505 108 C525 110, 542 128, 545 152 Z" fill="url(#sprout)"/>
+  <path d="M545 138 C575 134, 594 114, 586 94 C566 96, 549 114, 545 138 Z" fill="#4B9273"/>
+  <circle cx="545" cy="96" r="10" fill="#D8B155"/>
+</svg>

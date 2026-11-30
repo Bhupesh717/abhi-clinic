@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7F5EE"/>
+      <stop offset="100%" stop-color="#EAEFE5"/>
+    </linearGradient>
+    <linearGradient id="emerald" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E5D46"/>
+      <stop offset="100%" stop-color="#104333"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#D8B155"/>
+      <stop offset="100%" stop-color="#B98A28"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <circle cx="670" cy="110" r="140" fill="#DDE7D6" opacity="0.55"/>
+  <circle cx="130" cy="410" r="120" fill="#EFE4CC" opacity="0.55"/>
+
+  <!-- Botanical arch -->
+  <path d="M235 420 C235 200, 565 200, 565 420" stroke="#D7E0D0" stroke-width="2" stroke-dasharray="6 8"/>
+
+  <!-- Vitality & balance emblem -->
+  <circle cx="400" cy="245" r="132" fill="#FFFFFF" stroke="#DCE4D5" stroke-width="2"/>
+  <circle cx="400" cy="245" r="108" fill="#F6F8F3"/>
+
+  <!-- Stylized calm human silhouette + inner balance -->
+  <circle cx="400" cy="182" r="26" fill="url(#emerald)"/>
+  <path d="M350 282 C350 242, 450 242, 450 282 L442 325 H358 Z" fill="url(#emerald)"/>
+  <path d="M376 238 Q400 258 424 238" stroke="#D8B155" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Left botanical sprig -->
+  <path d="M210 350 C220 270, 265 215, 315 190" stroke="#2D6D54" stroke-width="3.5" stroke-linecap="round"/>
+  <ellipse cx="238" cy="285" rx="22" ry="11" transform="rotate(-35 238 285)" fill="#3F8266"/>
+  <ellipse cx="268" cy="242" rx="20" ry="10" transform="rotate(-25 268 242)" fill="#2D6D54"/>
+  <ellipse cx="295" cy="208" rx="16" ry="8" transform="rotate(-15 295 208)" fill="#5E9C7E"/>
+
+  <!-- Right vitality waves & sun -->
+  <circle cx="545" cy="160" r="24" fill="url(#gold)" opacity="0.9"/>
+  <path d="M510 275 Q545 245 580 275" stroke="#B98A28" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M500 302 Q545 270 590 302" stroke="#2D6D54" stroke-width="3" stroke-linecap="round" opacity="0.75"/>
+  <path d="M515 328 Q545 304 575 328" stroke="#D8B155" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>
+</svg>
