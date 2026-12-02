@@ -17,7 +17,7 @@ import {
   Users,
   X,
 } from "lucide-react"
-import { useAdminAuth } from "@/app/admin/layout"
+import { useAdminAuth } from "@/components/admin/admin-auth-context"
 import { Button } from "@/components/ui/button"
 import { adminLogout } from "@/lib/auth"
 import { cn } from "@/lib/utils"

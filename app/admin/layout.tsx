@@ -1,15 +1,10 @@
 "use client"
 
 import { usePathname, useRouter } from "next/navigation"
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Loader2 } from "lucide-react"
+import { AdminAuthProvider } from "@/components/admin/admin-auth-context"
 import { fetchCurrentAdmin, type AuthUser } from "@/lib/auth"
-
-const AdminAuthContext = createContext<AuthUser | null>(null)
-
-export function useAdminAuth(): AuthUser | null {
-  return useContext(AdminAuthContext)
-}
 
 export default function AdminRootLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname()
@@ -57,9 +52,5 @@ export default function AdminRootLayout({ children }: { children: ReactNode }) {
     )
   }
 
-  return (
-    <AdminAuthContext.Provider value={admin}>
-      {children}
-    </AdminAuthContext.Provider>
-  )
+  return <AdminAuthProvider value={admin}>{children}</AdminAuthProvider>
 }
