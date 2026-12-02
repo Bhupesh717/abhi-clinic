@@ -3,16 +3,19 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   CalendarClock,
   LogIn,
   MapPin,
   Menu,
+  UserCheck,
   X,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { fetchPublicSettings, type WebsiteSettingsMap } from "@/lib/admin";
+import { fetchCurrentUser, type AuthUser } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 const navLinks = [
@@ -27,6 +30,34 @@ const navLinks = [
 export function SiteHeader() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [siteSettings, setSiteSettings] = useState<WebsiteSettingsMap>({});
+
+  useEffect(() => {
+    let active = true;
+    const syncUser = () => {
+      fetchCurrentUser().then((user) => {
+        if (active) setAuthUser(user);
+      });
+    };
+
+    syncUser();
+    fetchPublicSettings()
+      .then((s) => {
+        if (active) setSiteSettings(s);
+      })
+      .catch(() => {});
+
+    window.addEventListener("auth-changed", syncUser);
+    return () => {
+      active = false;
+      window.removeEventListener("auth-changed", syncUser);
+    };
+  }, []);
+
+  if (pathname.startsWith("/admin")) {
+    return null;
+  }
 
   return (
     <>
@@ -35,19 +66,20 @@ export function SiteHeader() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-white/90">
             <span className="inline-flex items-center gap-1.5">
               <MapPin className="size-3.5 text-[#e6c675]" />
-              Mahesh Nagar, Gopal Pura Mode, Jaipur
+              {siteSettings.contact_address || "Mahesh Nagar, Gopal Pura Mode, Jaipur"}
             </span>
             <span className="hidden items-center gap-1.5 md:inline-flex">
               <CalendarClock className="size-3.5 text-[#e6c675]" />
-              Clinic: 10 AM – 1 PM · Online: 10 AM – 10 PM IST
+              Clinic: {siteSettings.clinic_timings || "10 AM – 1 PM"} · Online:{" "}
+              {siteSettings.online_timings || "10 AM – 10 PM IST"}
             </span>
             <a
               className="hidden items-center gap-1 text-[#f5df9c] transition-colors hover:text-white lg:inline-flex"
-              href="https://wa.me/919352015670"
+              href={`https://wa.me/${(siteSettings.whatsapp_number || "919352015670").replace(/\D/g, "")}`}
               rel="noopener noreferrer"
               target="_blank"
             >
-              WhatsApp: 09352015670
+              WhatsApp: {siteSettings.contact_phone || "09352015670"}
             </a>
           </div>
           <Link
@@ -115,8 +147,17 @@ export function SiteHeader() {
                 "hidden h-9 rounded-full border-primary/20 px-4 text-xs font-semibold text-primary hover:bg-primary/5 lg:inline-flex",
               )}
             >
-              <LogIn className="size-3.5" />
-              Log In
+              {authUser ? (
+                <>
+                  <UserCheck className="size-3.5" />
+                  {authUser.name.split(" ")[0]}
+                </>
+              ) : (
+                <>
+                  <LogIn className="size-3.5" />
+                  Log In
+                </>
+              )}
             </Link>
             <Link
               href="/booking"
@@ -180,7 +221,15 @@ export function SiteHeader() {
                     "h-10 rounded-full border-primary/25 text-primary",
                   )}
                 >
-                  <LogIn className="size-4" /> Log In
+                  {authUser ? (
+                    <>
+                      <UserCheck className="size-4" /> {authUser.name.split(" ")[0]}
+                    </>
+                  ) : (
+                    <>
+                      <LogIn className="size-4" /> Log In
+                    </>
+                  )}
                 </Link>
                 <Link
                   href="/booking"

@@ -3,11 +3,16 @@ import {
   LegalDocumentLayout,
   type LegalSection,
 } from "@/components/legal-document-layout"
+import { getPageSeoMetadata } from "@/lib/seo"
 
-export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description:
-    "Privacy Policy for Ridhi Sidhi Homeo Clinic and Dr. Abhishek Family Clinic, Mahesh Nagar, Jaipur.",
+export const revalidate = 60
+
+export async function generateMetadata(): Promise<Metadata> {
+  return getPageSeoMetadata("privacy-policy", {
+    title: "Privacy Policy",
+    description:
+      "Privacy Policy for Ridhi Sidhi Homeo Clinic and Dr. Abhishek Family Clinic, Mahesh Nagar, Jaipur.",
+  })
 }
 
 const sections: LegalSection[] = [

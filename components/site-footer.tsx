@@ -1,6 +1,11 @@
+"use client"
+
 import Image from "next/image"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { useEffect, useState } from "react"
 import { ArrowUpRight, Clock, HeartHandshake, Mail, MapPin, MessageCircle, ShieldCheck } from "lucide-react"
+import { fetchPublicSettings, type WebsiteSettingsMap } from "@/lib/admin"
 
 const quickLinks = [
   { href: "/", label: "Home" },
@@ -13,6 +18,25 @@ const quickLinks = [
 ]
 
 export function SiteFooter() {
+  const pathname = usePathname()
+  const [settings, setSettings] = useState<WebsiteSettingsMap>({})
+
+  useEffect(() => {
+    let active = true
+    fetchPublicSettings()
+      .then((s) => {
+        if (active) setSettings(s)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  if (pathname.startsWith("/admin")) {
+    return null
+  }
+
   return (
     <footer className="border-t border-border bg-[#f3f0e7] text-foreground">
       <div className="container mx-auto px-4 py-14 sm:px-6 lg:px-8">
@@ -30,10 +54,10 @@ export function SiteFooter() {
               </div>
               <div>
                 <span className="block font-serif text-xl font-semibold text-primary">
-                  Dr. Abhishek Family Clinic
+                  {settings.site_name || "Dr. Abhishek Family Clinic"}
                 </span>
                 <span className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9c721f]">
-                  Ridhi Sidhi Homeo Clinic
+                  {settings.site_tagline || "Ridhi Sidhi Homeo Clinic"}
                 </span>
               </div>
             </Link>
@@ -74,16 +98,16 @@ export function SiteFooter() {
               <li className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
                 <span>
-                  C 272, 60 Feet Road, Neelkanth Mahadev Mandir (First Gate from West),
-                  Mahesh Nagar, Gopal Pura Mode, Jaipur, Rajasthan 302015
+                  {settings.contact_address ||
+                    "C 272, 60 Feet Road, Neelkanth Mahadev Mandir (First Gate from West), Mahesh Nagar, Gopal Pura Mode, Jaipur, Rajasthan 302015"}
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
                 <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
                 <span>
-                  Mon – Sat Clinic: 10:00 AM – 1:00 PM
+                  Mon – Sat Clinic: {settings.clinic_timings || "10:00 AM – 1:00 PM"}
                   <br />
-                  Mon – Sat Online: 10:00 AM – 10:00 PM
+                  Mon – Sat Online: {settings.online_timings || "10:00 AM – 10:00 PM"}
                   <br />
                   Urgent WhatsApp: 24×7 · Sun: Urgent Calls Only
                 </span>
@@ -92,20 +116,20 @@ export function SiteFooter() {
                 <MessageCircle className="size-4 shrink-0 text-primary" />
                 <a
                   className="transition-colors hover:text-primary"
-                  href="https://wa.me/919352015670"
+                  href={`https://wa.me/${(settings.whatsapp_number || "919352015670").replace(/\D/g, "")}`}
                   rel="noopener noreferrer"
                   target="_blank"
                 >
-                  WhatsApp: 09352015670
+                  WhatsApp: {settings.contact_phone || "09352015670"}
                 </a>
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail className="size-4 shrink-0 text-primary" />
                 <a
                   className="break-all transition-colors hover:text-primary"
-                  href="mailto:dr.kaushikhpath@gmail.com"
+                  href={`mailto:${settings.contact_email || "dr.kaushikhpath@gmail.com"}`}
                 >
-                  dr.kaushikhpath@gmail.com
+                  {settings.contact_email || "dr.kaushikhpath@gmail.com"}
                 </a>
               </li>
             </ul>

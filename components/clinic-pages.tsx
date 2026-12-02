@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -12,9 +12,11 @@ import {
   Clock3,
   HeartPulse,
   Leaf,
+  Loader2,
   Mail,
   MapPin,
   Phone,
+  Search,
   Send,
   ShieldCheck,
   Sparkles,
@@ -25,6 +27,7 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Textarea } from "@/components/ui/textarea";
 import {
   clinicServices,
@@ -32,7 +35,9 @@ import {
   type ServiceCategory,
 } from "@/lib/services-data";
 import { blogCategories, blogPosts } from "@/lib/blog-data";
+import { fetchPublicBlogs, type BlogRecord } from "@/lib/blogs";
 import { PageBanner } from "@/components/page-banner";
+import { ServiceMetaBadges } from "@/components/service-meta-badges";
 import { cn } from "@/lib/utils";
 
 export function AboutPage() {
@@ -298,20 +303,10 @@ export function ServicesPage() {
               </CardHeader>
               <CardContent className="flex flex-1 flex-col justify-between gap-5">
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {service.availableOnline ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/8 px-2.5 py-1 text-[11px] font-medium text-primary">
-                        <Video className="size-3" /> Available online
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
-                        <MapPin className="size-3" /> In-clinic visit
-                      </span>
-                    )}
-                    <span className="rounded-full bg-[#f5ebd2] px-2.5 py-1 text-[11px] font-semibold text-[#7d5812]">
-                      {service.feeLabel}
-                    </span>
-                  </div>
+                  <ServiceMetaBadges
+                    availableOnline={service.availableOnline}
+                    feeLabel={service.feeLabel}
+                  />
                   <p className="text-sm leading-6 text-muted-foreground">
                     {service.shortDescription}
                   </p>
@@ -369,13 +364,124 @@ export function ServicesPage() {
   );
 }
 
-export function BlogPage() {
-  const [selectedCategory, setSelectedCategory] = useState<string>("All");
+type DisplayBlogCard = {
+  slug: string;
+  title: string;
+  description: string;
+  category: string;
+  readTime: string;
+  image: string;
+  alt: string;
+};
 
-  const filtered =
-    selectedCategory === "All"
-      ? blogPosts
-      : blogPosts.filter((a) => a.category === selectedCategory);
+function mapBlogRecords(records: BlogRecord[]): DisplayBlogCard[] {
+  return records.map((b) => ({
+    slug: b.slug,
+    title: b.title,
+    description: b.excerpt || "",
+    category: b.category || "Health Guide",
+    readTime: b.read_time || "4 min read",
+    image: b.featured_image || "/images/services/kidney-ailments.jpg",
+    alt: b.title,
+  }));
+}
+
+export function BlogPage({
+  initialBlogs = null,
+  initialCategories = [],
+  initialLastPage = 1,
+  initialTotal = 0,
+}: {
+  initialBlogs?: BlogRecord[] | null;
+  initialCategories?: string[];
+  initialLastPage?: number;
+  initialTotal?: number;
+}) {
+  const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [page, setPage] = useState<number>(1);
+  const [lastPage, setLastPage] = useState<number>(initialLastPage);
+  const [total, setTotal] = useState<number>(initialTotal);
+  const [apiBlogs, setApiBlogs] = useState<DisplayBlogCard[] | null>(
+    initialBlogs ? mapBlogRecords(initialBlogs) : null,
+  );
+  const [categories, setCategories] = useState<string[]>(
+    initialCategories.length > 0
+      ? ["All", ...initialCategories]
+      : [...blogCategories],
+  );
+  const [loading, setLoading] = useState<boolean>(initialBlogs === null);
+
+  useEffect(() => {
+    // Skip redundant initial fetch when SSR/ISR already provided page 1 unfiltered data
+    if (
+      initialBlogs !== null &&
+      page === 1 &&
+      selectedCategory === "All" &&
+      searchQuery.trim() === ""
+    ) {
+      setApiBlogs(mapBlogRecords(initialBlogs));
+      setLastPage(initialLastPage);
+      setTotal(initialTotal);
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    const timer = setTimeout(() => {
+      setLoading(true);
+      fetchPublicBlogs({
+        category: selectedCategory,
+        search: searchQuery.trim() || undefined,
+        page,
+        per_page: 9,
+      })
+        .then((res) => {
+          if (!active) return;
+          setApiBlogs(mapBlogRecords(res.blogs.data));
+          setLastPage(res.blogs.last_page);
+          setTotal(res.blogs.total);
+          if (res.categories.length > 0) {
+            setCategories(["All", ...res.categories]);
+          }
+        })
+        .catch(() => {
+          if (!active) return;
+          setApiBlogs(null);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, searchQuery.trim() ? 220 : 0);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [page, selectedCategory, searchQuery, initialBlogs, initialLastPage, initialTotal]);
+
+  const fallbackList: DisplayBlogCard[] = blogPosts
+    .map((p) => ({
+      slug: p.slug,
+      title: p.title,
+      description: p.description,
+      category: p.category,
+      readTime: p.readTime,
+      image: p.image,
+      alt: p.alt,
+    }))
+    .filter((a) => {
+      const matchesCat =
+        selectedCategory === "All" || a.category === selectedCategory;
+      const q = searchQuery.trim().toLowerCase();
+      const matchesQ =
+        !q ||
+        a.title.toLowerCase().includes(q) ||
+        a.description.toLowerCase().includes(q);
+      return matchesCat && matchesQ;
+    });
+
+  const filtered = apiBlogs !== null ? apiBlogs : fallbackList;
 
   return (
     <>
@@ -386,81 +492,121 @@ export function BlogPage() {
       />
 
       <section className="container mx-auto px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-        <div className="flex flex-wrap items-center gap-2">
-          {blogCategories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              type="button"
-              className={cn(
-                "rounded-full px-4 py-2 text-xs font-semibold transition-colors",
-                selectedCategory === cat
-                  ? "bg-primary text-primary-foreground"
-                  : "border border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-primary",
-              )}
-            >
-              {cat}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => {
+                  setSelectedCategory(cat);
+                  setPage(1);
+                }}
+                type="button"
+                className={cn(
+                  "rounded-full px-4 py-2 text-xs font-semibold transition-colors",
+                  selectedCategory === cat
+                    ? "bg-primary text-primary-foreground"
+                    : "border border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-primary",
+                )}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+            <Input
+              aria-label="Search articles"
+              className="h-9 rounded-full pl-9 text-xs"
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search health articles..."
+              value={searchQuery}
+            />
+          </div>
         </div>
 
-        <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((article) => (
-            <Card
-              className="group flex flex-col overflow-hidden rounded-2xl border-border/80 bg-card shadow-none transition-all hover:shadow-md"
-              key={article.slug}
-            >
-              <Link
-                className="relative aspect-[16/10] w-full overflow-hidden bg-[#f7f5ee]"
-                href={`/blog/${article.slug}`}
+        {loading ? (
+          <div className="flex items-center justify-center py-16">
+            <Loader2 className="size-6 animate-spin text-primary" />
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="mt-10 rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+            No published articles matched your filter.
+          </div>
+        ) : (
+          <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((article) => (
+              <Card
+                className="group flex flex-col overflow-hidden rounded-2xl border-border/80 bg-card shadow-none transition-all hover:shadow-md"
+                key={article.slug}
               >
-                <Image
-                  alt={article.alt}
-                  className="object-cover transition-transform duration-500 group-hover:scale-105"
-                  fill
-                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 400px"
-                  src={article.image}
-                />
-                <span className="absolute left-3.5 top-3.5 rounded-full bg-white/90 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-primary backdrop-blur-sm">
-                  {article.category}
-                </span>
-              </Link>
-              <CardHeader>
-                <div className="flex items-center gap-2 text-xs text-[#9c721f]">
-                  <BookOpen className="size-3.5" />
-                  <span>{article.readTime}</span>
-                </div>
-                <CardTitle className="pt-1 font-serif text-2xl leading-snug text-primary">
-                  <Link
-                    className="hover:underline"
-                    href={`/blog/${article.slug}`}
-                  >
-                    {article.title}
-                  </Link>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-1 flex-col justify-between gap-5">
-                <p className="text-sm leading-6 text-muted-foreground">
-                  {article.description}
-                </p>
-                <div className="flex items-center justify-between border-t border-border/70 pt-4">
-                  <Link
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
-                    href={`/blog/${article.slug}`}
-                  >
-                    Read article <ArrowRight className="size-4" />
-                  </Link>
-                  <Link
-                    className="text-xs font-medium text-muted-foreground hover:text-primary"
-                    href="/booking"
-                  >
-                    Book consult
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                <Link
+                  className="relative aspect-[16/10] w-full overflow-hidden bg-[#f7f5ee]"
+                  href={`/blog/${article.slug}`}
+                >
+                  <Image
+                    alt={article.alt}
+                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 400px"
+                    src={article.image}
+                  />
+                  <span className="absolute left-3.5 top-3.5 rounded-full bg-white/90 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-primary backdrop-blur-sm">
+                    {article.category}
+                  </span>
+                </Link>
+                <CardHeader>
+                  <div className="flex items-center gap-2 text-xs text-[#9c721f]">
+                    <BookOpen className="size-3.5" />
+                    <span>{article.readTime}</span>
+                  </div>
+                  <CardTitle className="pt-1 font-serif text-2xl leading-snug text-primary">
+                    <Link
+                      className="hover:underline"
+                      href={`/blog/${article.slug}`}
+                    >
+                      {article.title}
+                    </Link>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-1 flex-col justify-between gap-5">
+                  <p className="text-sm leading-6 text-muted-foreground">
+                    {article.description}
+                  </p>
+                  <div className="flex items-center justify-between border-t border-border/70 pt-4">
+                    <Link
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                      href={`/blog/${article.slug}`}
+                    >
+                      Read article <ArrowRight className="size-4" />
+                    </Link>
+                    <Link
+                      className="text-xs font-medium text-muted-foreground hover:text-primary"
+                      href="/booking"
+                    >
+                      Book consult
+                    </Link>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+
+        {apiBlogs !== null && (
+          <PaginationControls
+            className="mt-8"
+            currentPage={page}
+            lastPage={lastPage}
+            onPageChange={setPage}
+            perPage={9}
+            total={total}
+          />
+        )}
 
         <p className="mt-8 flex items-start gap-2 rounded-xl border border-border/70 bg-card px-4 py-3 text-xs leading-5 text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />

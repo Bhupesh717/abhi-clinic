@@ -3,12 +3,17 @@ import {
   LegalDocumentLayout,
   type LegalSection,
 } from "@/components/legal-document-layout";
+import { getPageSeoMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Terms & Conditions",
-  description:
-    "Terms and Conditions for consultations, booking requests, and educational content at Ridhi Sidhi Homeo Clinic, Jaipur.",
-};
+export const revalidate = 60;
+
+export async function generateMetadata(): Promise<Metadata> {
+  return getPageSeoMetadata("terms-and-conditions", {
+    title: "Terms & Conditions",
+    description:
+      "Terms and Conditions for consultations, booking requests, and educational content at Ridhi Sidhi Homeo Clinic, Jaipur.",
+  });
+}
 
 const sections: LegalSection[] = [
   {

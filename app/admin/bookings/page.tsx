@@ -1,0 +1,235 @@
+"use client"
+
+import { useCallback, useEffect, useState } from "react"
+import { CalendarDays, Clock3, Loader2, Search } from "lucide-react"
+import { AdminShell } from "@/components/admin/admin-shell"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { PaginationControls } from "@/components/ui/pagination-controls"
+import {
+  fetchAdminBookings,
+  updateAdminBookingStatus,
+  type BookingRecord,
+  type BookingStatus,
+} from "@/lib/bookings"
+import { cn } from "@/lib/utils"
+
+const statusStyles: Record<BookingStatus, string> = {
+  pending: "bg-amber-100 text-amber-900 border-amber-200",
+  confirmed: "bg-emerald-100 text-emerald-900 border-emerald-200",
+  completed: "bg-sky-100 text-sky-900 border-sky-200",
+  cancelled: "bg-rose-100 text-rose-900 border-rose-200",
+}
+
+export default function AdminBookingsPage() {
+  const [bookings, setBookings] = useState<BookingRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [statusFilter, setStatusFilter] = useState("all")
+  const [typeFilter, setTypeFilter] = useState("all")
+  const [search, setSearch] = useState("")
+  const [page, setPage] = useState(1)
+  const [lastPage, setLastPage] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [updatingId, setUpdatingId] = useState<number | null>(null)
+  const [feedback, setFeedback] = useState<string | null>(null)
+
+  const loadBookings = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetchAdminBookings({
+        status: statusFilter,
+        booking_type: typeFilter,
+        search: search.trim() || undefined,
+        page,
+        per_page: 12,
+      })
+      setBookings(res.data)
+      setLastPage(res.last_page)
+      setTotal(res.total)
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Could not load bookings.")
+    } finally {
+      setLoading(false)
+    }
+  }, [statusFilter, typeFilter, search, page])
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadBookings()
+    }, 200)
+    return () => clearTimeout(timer)
+  }, [loadBookings])
+
+  async function handleStatusChange(bookingId: number, status: BookingStatus) {
+    setUpdatingId(bookingId)
+    setFeedback(null)
+    try {
+      const res = await updateAdminBookingStatus(bookingId, status)
+      setBookings((prev) =>
+        prev.map((item) => (item.id === bookingId ? res.booking : item))
+      )
+      setFeedback(`Updated ${res.booking.booking_code} to ${status}.`)
+    } finally {
+      setUpdatingId(null)
+    }
+  }
+
+  return (
+    <AdminShell
+      description="Manage all guest and registered patient appointment requests (no payment flow)."
+      title="Bookings Management"
+    >
+      <div className="space-y-5">
+        <Card className="rounded-2xl border-border bg-card shadow-none">
+          <CardContent className="flex flex-wrap items-center gap-3 pt-6">
+            <div className="relative min-w-[220px] flex-1">
+              <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+              <Input
+                className="h-9 pl-9 text-sm"
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+                placeholder="Search code, name, email, phone, service..."
+                value={search}
+              />
+            </div>
+
+            <select
+              aria-label="Filter by status"
+              className="h-9 rounded-lg border border-input bg-background px-3 text-xs font-medium"
+              onChange={(e) => {
+                setStatusFilter(e.target.value)
+                setPage(1)
+              }}
+              value={statusFilter}
+            >
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+
+            <select
+              aria-label="Filter by booking type"
+              className="h-9 rounded-lg border border-input bg-background px-3 text-xs font-medium"
+              onChange={(e) => {
+                setTypeFilter(e.target.value)
+                setPage(1)
+              }}
+              value={typeFilter}
+            >
+              <option value="all">Guest & Registered</option>
+              <option value="registered">Registered Users</option>
+              <option value="guest">Guest Bookings</option>
+            </select>
+
+            <span className="text-xs text-muted-foreground">Total: {total}</span>
+          </CardContent>
+        </Card>
+
+        {feedback && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900">
+            {feedback}
+          </div>
+        )}
+
+        <Card className="rounded-2xl border-border bg-card shadow-none">
+          <CardHeader>
+            <CardTitle className="font-serif text-lg text-primary">
+              Appointment Requests
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="flex items-center justify-center py-14">
+                <Loader2 className="size-6 animate-spin text-primary" />
+              </div>
+            ) : bookings.length === 0 ? (
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                No bookings match the current filters.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {bookings.map((b) => (
+                  <div
+                    className="flex flex-col justify-between gap-4 rounded-xl border border-border/80 bg-muted/15 p-4 md:flex-row md:items-center"
+                    key={b.id}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-semibold text-primary">
+                          {b.booking_code}
+                        </span>
+                        <Badge className="capitalize" variant="secondary">
+                          {b.booking_type}
+                        </Badge>
+                        <Badge
+                          className={cn("capitalize", statusStyles[b.status])}
+                          variant="outline"
+                        >
+                          {b.status}
+                        </Badge>
+                      </div>
+                      <p className="text-sm font-semibold text-foreground">
+                        {b.guest_name} ·{" "}
+                        <span className="font-normal text-primary">
+                          {b.service_name}
+                        </span>
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {b.guest_email} · {b.guest_phone}
+                      </p>
+                      <p className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1">
+                          <CalendarDays className="size-3.5" /> {b.appointment_date}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock3 className="size-3.5" /> {b.appointment_time} ·{" "}
+                          {b.consultation_mode}
+                        </span>
+                      </p>
+                      {b.notes && (
+                        <p className="pt-1 text-xs italic text-muted-foreground">
+                          Note: {b.notes}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <select
+                        aria-label={`Change status for ${b.booking_code}`}
+                        className="h-9 rounded-full border border-input bg-background px-3 text-xs font-semibold text-primary"
+                        disabled={updatingId === b.id}
+                        onChange={(e) =>
+                          handleStatusChange(b.id, e.target.value as BookingStatus)
+                        }
+                        value={b.status}
+                      >
+                        <option value="pending">Pending</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
+                      </select>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <PaginationControls
+              className="mt-5"
+              currentPage={page}
+              lastPage={lastPage}
+              onPageChange={setPage}
+              perPage={12}
+              total={total}
+            />
+          </CardContent>
+        </Card>
+      </div>
+    </AdminShell>
+  )
+}
