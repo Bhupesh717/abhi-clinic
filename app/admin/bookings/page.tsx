@@ -1,9 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { CalendarDays, Clock3, IndianRupee, Loader2, Paperclip, Search } from "lucide-react"
+import { CalendarDays, Clock3, FileText, IndianRupee, Loader2, Paperclip, Search } from "lucide-react"
 import { AdminShell } from "@/components/admin/admin-shell"
+import { BookingReportEditor } from "@/components/admin/booking-report-editor"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { PaginationControls } from "@/components/ui/pagination-controls"
@@ -34,6 +36,7 @@ export default function AdminBookingsPage() {
   const [lastPage, setLastPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [updatingId, setUpdatingId] = useState<number | null>(null)
+  const [editingReportId, setEditingReportId] = useState<number | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
 
   const loadBookings = useCallback(async () => {
@@ -72,9 +75,20 @@ export default function AdminBookingsPage() {
         prev.map((item) => (item.id === bookingId ? res.booking : item))
       )
       setFeedback(`Updated ${res.booking.booking_code} to ${status}.`)
+      if (status === "completed") {
+        setEditingReportId(bookingId)
+      }
     } finally {
       setUpdatingId(null)
     }
+  }
+
+  function handleReportSaved(updated: BookingRecord) {
+    setBookings((prev) =>
+      prev.map((item) => (item.id === updated.id ? updated : item))
+    )
+    setEditingReportId(null)
+    setFeedback(`Saved consultation report for ${updated.booking_code}.`)
   }
 
   return (
@@ -157,101 +171,171 @@ export default function AdminBookingsPage() {
               <div className="space-y-3">
                 {bookings.map((b) => (
                   <div
-                    className="flex flex-col justify-between gap-4 rounded-xl border border-border/80 bg-muted/15 p-4 md:flex-row md:items-center"
+                    className="rounded-xl border border-border/80 bg-muted/15 p-4"
                     key={b.id}
                   >
-                    <div className="space-y-1">
+                    <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
+                      <div className="flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-semibold text-primary">
+                            {b.booking_code}
+                          </span>
+                          <Badge className="capitalize" variant="secondary">
+                            {b.booking_type}
+                          </Badge>
+                          <Badge
+                            className={cn("capitalize", statusStyles[b.status])}
+                            variant="outline"
+                          >
+                            {b.status}
+                          </Badge>
+                          {b.completed_at && (
+                            <span className="text-[11px] text-muted-foreground">
+                              Completed{" "}
+                              {new Date(b.completed_at).toLocaleDateString("en-IN", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm font-semibold text-foreground">
+                          {b.guest_name} ·{" "}
+                          <span className="font-normal text-primary">
+                            {b.service_name}
+                          </span>
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {b.guest_email} · {b.guest_phone}
+                        </p>
+                        <p className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1">
+                            <CalendarDays className="size-3.5" /> {b.appointment_date}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Clock3 className="size-3.5" /> {b.appointment_time} ·{" "}
+                            {b.consultation_mode}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#f5ebd2] px-2 py-0.5 font-semibold text-[#7d5812]">
+                            <IndianRupee className="size-3" />
+                            {b.consultation_fee ?? 0}
+                            {b.fee_label ? ` (${b.fee_label})` : ""} ·{" "}
+                            <span className="capitalize">{b.payment_status || "pending"}</span>
+                          </span>
+                        </p>
+                        {b.notes && (
+                          <p className="pt-1 text-xs italic text-muted-foreground">
+                            Note: {b.notes}
+                          </p>
+                        )}
+                        {b.medical_history && (
+                          <p className="rounded-lg border border-border/70 bg-background/70 px-3 py-2 text-xs text-muted-foreground">
+                            <strong className="text-foreground">Patient Medical History:</strong>{" "}
+                            {b.medical_history}
+                          </p>
+                        )}
+                        {b.medical_history_files?.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {b.medical_history_files.map((file) => (
+                              <button
+                                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-primary hover:bg-muted"
+                                key={`patient-${file.index}-${file.name}`}
+                                onClick={() =>
+                                  void openMedicalHistoryFile({
+                                    scope: "admin",
+                                    bookingId: b.id,
+                                    fileIndex: file.index,
+                                    fileName: file.name,
+                                    fileType: "medical_history",
+                                  }).catch(() =>
+                                    setFeedback("Could not open medical history file.")
+                                  )
+                                }
+                                type="button"
+                              >
+                                <Paperclip className="size-3" />
+                                {file.name} ({formatFileSize(file.size)})
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {(b.admin_report_text || b.admin_report_files?.length > 0) && (
+                          <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-950">
+                            <p className="font-semibold text-emerald-900">
+                              Doctor / Clinic Consultation Report
+                            </p>
+                            {b.admin_report_text && (
+                              <p className="mt-1 whitespace-pre-line">{b.admin_report_text}</p>
+                            )}
+                            {b.admin_report_files?.length > 0 && (
+                              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                {b.admin_report_files.map((file) => (
+                                  <button
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-900 hover:bg-emerald-100/60"
+                                    key={`admin-report-${file.index}-${file.name}`}
+                                    onClick={() =>
+                                      void openMedicalHistoryFile({
+                                        scope: "admin",
+                                        bookingId: b.id,
+                                        fileIndex: file.index,
+                                        fileName: file.name,
+                                        fileType: "admin_report",
+                                      }).catch(() =>
+                                        setFeedback("Could not open consultation report file.")
+                                      )
+                                    }
+                                    type="button"
+                                  >
+                                    <FileText className="size-3" />
+                                    {file.name} ({formatFileSize(file.size)})
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-primary">
-                          {b.booking_code}
-                        </span>
-                        <Badge className="capitalize" variant="secondary">
-                          {b.booking_type}
-                        </Badge>
-                        <Badge
-                          className={cn("capitalize", statusStyles[b.status])}
+                        <Button
+                          className="h-9 rounded-full px-3 text-xs"
+                          onClick={() =>
+                            setEditingReportId((curr) => (curr === b.id ? null : b.id))
+                          }
+                          size="sm"
+                          type="button"
                           variant="outline"
                         >
-                          {b.status}
-                        </Badge>
+                          <FileText className="size-3.5" />
+                          {b.admin_report_text || b.admin_report_files?.length > 0
+                            ? "Edit Report"
+                            : "Add Report"}
+                        </Button>
+                        <select
+                          aria-label={`Change status for ${b.booking_code}`}
+                          className="h-9 rounded-full border border-input bg-background px-3 text-xs font-semibold text-primary"
+                          disabled={updatingId === b.id}
+                          onChange={(e) =>
+                            handleStatusChange(b.id, e.target.value as BookingStatus)
+                          }
+                          value={b.status}
+                        >
+                          <option value="pending">Pending</option>
+                          <option value="confirmed">Confirmed</option>
+                          <option value="completed">Completed</option>
+                          <option value="cancelled">Cancelled</option>
+                        </select>
                       </div>
-                      <p className="text-sm font-semibold text-foreground">
-                        {b.guest_name} ·{" "}
-                        <span className="font-normal text-primary">
-                          {b.service_name}
-                        </span>
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {b.guest_email} · {b.guest_phone}
-                      </p>
-                      <p className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-1">
-                          <CalendarDays className="size-3.5" /> {b.appointment_date}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Clock3 className="size-3.5" /> {b.appointment_time} ·{" "}
-                          {b.consultation_mode}
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#f5ebd2] px-2 py-0.5 font-semibold text-[#7d5812]">
-                          <IndianRupee className="size-3" />
-                          {b.consultation_fee ?? 0}
-                          {b.fee_label ? ` (${b.fee_label})` : ""} ·{" "}
-                          <span className="capitalize">{b.payment_status || "pending"}</span>
-                        </span>
-                      </p>
-                      {b.notes && (
-                        <p className="pt-1 text-xs italic text-muted-foreground">
-                          Note: {b.notes}
-                        </p>
-                      )}
-                      {b.medical_history && (
-                        <p className="rounded-lg border border-border/70 bg-background/70 px-3 py-2 text-xs text-muted-foreground">
-                          <strong className="text-foreground">Medical History:</strong>{" "}
-                          {b.medical_history}
-                        </p>
-                      )}
-                      {b.medical_history_files?.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {b.medical_history_files.map((file) => (
-                            <button
-                              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-primary hover:bg-muted"
-                              key={`${file.index}-${file.name}`}
-                              onClick={() =>
-                                void openMedicalHistoryFile({
-                                  scope: "admin",
-                                  bookingId: b.id,
-                                  fileIndex: file.index,
-                                  fileName: file.name,
-                                }).catch(() =>
-                                  setFeedback("Could not open medical history file.")
-                                )
-                              }
-                              type="button"
-                            >
-                              <Paperclip className="size-3" />
-                              {file.name} ({formatFileSize(file.size)})
-                            </button>
-                          ))}
-                        </div>
-                      )}
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <select
-                        aria-label={`Change status for ${b.booking_code}`}
-                        className="h-9 rounded-full border border-input bg-background px-3 text-xs font-semibold text-primary"
-                        disabled={updatingId === b.id}
-                        onChange={(e) =>
-                          handleStatusChange(b.id, e.target.value as BookingStatus)
-                        }
-                        value={b.status}
-                      >
-                        <option value="pending">Pending</option>
-                        <option value="confirmed">Confirmed</option>
-                        <option value="completed">Completed</option>
-                        <option value="cancelled">Cancelled</option>
-                      </select>
-                    </div>
+                    {editingReportId === b.id && (
+                      <BookingReportEditor
+                        booking={b}
+                        onCancel={() => setEditingReportId(null)}
+                        onSaved={handleReportSaved}
+                      />
+                    )}
                   </div>
                 ))}
               </div>

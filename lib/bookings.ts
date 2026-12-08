@@ -31,8 +31,13 @@ export interface BookingRecord {
   notes: string | null;
   medical_history: string | null;
   medical_history_files: MedicalHistoryFileItem[];
+  admin_report_text: string | null;
+  admin_report_files: MedicalHistoryFileItem[];
+  report_added_at: string | null;
   status: BookingStatus;
+  completed_at: string | null;
   created_at: string;
+  updated_at?: string;
   user?: {
     id: number;
     name: string;
@@ -110,29 +115,36 @@ export function formatFileSize(bytes: number): string {
 export async function openMedicalHistoryFile(params: {
   fileIndex: number;
   fileName?: string;
+  fileType?: 'medical_history' | 'admin_report';
   scope: 'user' | 'admin' | 'track';
   bookingId?: number;
   bookingCode?: string;
   email?: string;
 }): Promise<void> {
   const headers = new Headers();
+  const isAdminReport = params.fileType === 'admin_report';
   let url = '';
 
   if (params.scope === 'admin' && params.bookingId !== undefined) {
     const token = getAuthToken('admin');
     if (token) headers.set('Authorization', `Bearer ${token}`);
-    url = `${API_BASE_URL}/admin/bookings/${params.bookingId}/medical-files/${params.fileIndex}`;
+    const segment = isAdminReport ? 'admin-report-files' : 'medical-files';
+    url = `${API_BASE_URL}/admin/bookings/${params.bookingId}/${segment}/${params.fileIndex}`;
   } else if (params.scope === 'user' && params.bookingId !== undefined) {
     const token = getAuthToken('user');
     if (token) headers.set('Authorization', `Bearer ${token}`);
-    url = `${API_BASE_URL}/my-bookings/${params.bookingId}/medical-files/${params.fileIndex}`;
+    const segment = isAdminReport ? 'admin-report-files' : 'medical-files';
+    url = `${API_BASE_URL}/my-bookings/${params.bookingId}/${segment}/${params.fileIndex}`;
   } else if (params.scope === 'track' && params.bookingCode && params.email) {
     const query = new URLSearchParams({
       booking_code: params.bookingCode.trim(),
       email: params.email.trim(),
       index: String(params.fileIndex),
     });
-    url = `${API_BASE_URL}/bookings/track/medical-file?${query.toString()}`;
+    const endpoint = isAdminReport
+      ? '/bookings/track/admin-report-file'
+      : '/bookings/track/medical-file';
+    url = `${API_BASE_URL}${endpoint}?${query.toString()}`;
   } else {
     throw new Error('Missing parameters to download medical history file.');
   }
@@ -245,6 +257,41 @@ export async function updateAdminBookingStatus(
       scope: 'admin',
       withAuth: true,
       body: { status },
+    }
+  );
+}
+
+export async function saveAdminBookingReport(
+  id: number,
+  payload: {
+    admin_report_text?: string;
+    admin_report_files?: File[];
+    remove_file_indices?: number[];
+    mark_completed?: boolean;
+  }
+): Promise<{ message: string; booking: BookingRecord }> {
+  const formData = new FormData();
+  formData.append('admin_report_text', payload.admin_report_text ?? '');
+
+  if (payload.mark_completed !== undefined) {
+    formData.append('mark_completed', payload.mark_completed ? '1' : '0');
+  }
+
+  payload.remove_file_indices?.forEach((index) => {
+    formData.append('remove_file_indices[]', String(index));
+  });
+
+  payload.admin_report_files?.forEach((file) => {
+    formData.append('admin_report_files[]', file);
+  });
+
+  return apiRequest<{ message: string; booking: BookingRecord }>(
+    `/admin/bookings/${id}/report`,
+    {
+      method: 'POST',
+      scope: 'admin',
+      withAuth: true,
+      body: formData,
     }
   );
 }

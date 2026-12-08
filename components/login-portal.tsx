@@ -8,6 +8,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
+  FileText,
   IndianRupee,
   KeyRound,
   Loader2,
@@ -440,6 +441,7 @@ export function LoginPortal() {
                                       bookingId: item.id,
                                       fileIndex: file.index,
                                       fileName: file.name,
+                                      fileType: "medical_history",
                                     }).catch(() =>
                                       setError("Could not open medical history file.")
                                     )
@@ -450,6 +452,44 @@ export function LoginPortal() {
                                   {file.name} ({formatFileSize(file.size)})
                                 </button>
                               ))}
+                            </div>
+                          )}
+                          {(item.admin_report_text ||
+                            item.admin_report_files?.length > 0) && (
+                            <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5 text-[11px] text-emerald-950">
+                              <p className="font-semibold text-emerald-900">
+                                Doctor&apos;s Consultation Report
+                              </p>
+                              {item.admin_report_text && (
+                                <p className="mt-1 whitespace-pre-line">
+                                  {item.admin_report_text}
+                                </p>
+                              )}
+                              {item.admin_report_files?.length > 0 && (
+                                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                  {item.admin_report_files.map((file) => (
+                                    <button
+                                      className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-900 hover:bg-emerald-100/60"
+                                      key={`rep-${file.index}-${file.name}`}
+                                      onClick={() =>
+                                        void openMedicalHistoryFile({
+                                          scope: "user",
+                                          bookingId: item.id,
+                                          fileIndex: file.index,
+                                          fileName: file.name,
+                                          fileType: "admin_report",
+                                        }).catch(() =>
+                                          setError("Could not open consultation report file.")
+                                        )
+                                      }
+                                      type="button"
+                                    >
+                                      <FileText className="size-3" />
+                                      {file.name} ({formatFileSize(file.size)})
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           )}
                           {(item.status === "pending" || item.status === "confirmed") && (

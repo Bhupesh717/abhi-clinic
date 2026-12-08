@@ -497,6 +497,7 @@ export function BookingFlow() {
                                 email: trackEmail,
                                 fileIndex: file.index,
                                 fileName: file.name,
+                                fileType: "medical_history",
                               })
                             }
                             type="button"
@@ -506,6 +507,43 @@ export function BookingFlow() {
                           </button>
                         ))}
                       </div>
+                    </div>
+                  )}
+                  {(trackedBooking.admin_report_text ||
+                    trackedBooking.admin_report_files?.length > 0) && (
+                    <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-950">
+                      <p className="font-semibold text-emerald-900">
+                        Doctor&apos;s Consultation Report
+                      </p>
+                      {trackedBooking.admin_report_text && (
+                        <p className="mt-1 whitespace-pre-line">
+                          {trackedBooking.admin_report_text}
+                        </p>
+                      )}
+                      {trackedBooking.admin_report_files?.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {trackedBooking.admin_report_files.map((file) => (
+                            <button
+                              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-white px-3 py-1 text-xs font-medium text-emerald-900 hover:bg-emerald-100/60"
+                              key={`tracked-rep-${file.index}-${file.name}`}
+                              onClick={() =>
+                                void openMedicalHistoryFile({
+                                  scope: "track",
+                                  bookingCode: trackedBooking.booking_code,
+                                  email: trackEmail,
+                                  fileIndex: file.index,
+                                  fileName: file.name,
+                                  fileType: "admin_report",
+                                })
+                              }
+                              type="button"
+                            >
+                              <FileText className="size-3" />
+                              {file.name} ({formatFileSize(file.size)})
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </CardContent>

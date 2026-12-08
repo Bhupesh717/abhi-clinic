@@ -111,17 +111,53 @@ export async function fetchAdminGuests(params?: {
   return res.guests;
 }
 
+export interface UserHistorySummary {
+  total_bookings: number;
+  pending: number;
+  confirmed: number;
+  completed: number;
+  cancelled: number;
+  total_fee: number;
+  reports_count: number;
+}
+
+export interface GuestContactDetail {
+  guest_name: string;
+  guest_email: string;
+  guest_phone: string;
+  first_booking_at: string | null;
+  last_booking_at: string | null;
+}
+
 export async function fetchAdminUserDetail(userId: number): Promise<{
   user: AdminUserItem;
+  summary?: UserHistorySummary;
   bookings: BookingRecord[];
 }> {
-  return apiRequest<{ user: AdminUserItem; bookings: BookingRecord[] }>(
-    `/admin/users/${userId}`,
-    {
-      scope: 'admin',
-      withAuth: true,
-    }
-  );
+  return apiRequest<{
+    user: AdminUserItem;
+    summary?: UserHistorySummary;
+    bookings: BookingRecord[];
+  }>(`/admin/users/${userId}`, {
+    scope: 'admin',
+    withAuth: true,
+  });
+}
+
+export async function fetchAdminGuestDetail(email: string): Promise<{
+  guest: GuestContactDetail;
+  summary: UserHistorySummary;
+  bookings: BookingRecord[];
+}> {
+  const qs = new URLSearchParams({ email }).toString();
+  return apiRequest<{
+    guest: GuestContactDetail;
+    summary: UserHistorySummary;
+    bookings: BookingRecord[];
+  }>(`/admin/users/guest-detail?${qs}`, {
+    scope: 'admin',
+    withAuth: true,
+  });
 }
 
 export async function toggleAdminUserStatus(userId: number): Promise<{
