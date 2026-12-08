@@ -11,10 +11,15 @@ import {
   CalendarDays,
   Check,
   Clock3,
+  FileText,
+  IndianRupee,
   Loader2,
+  Paperclip,
   Search,
+  Upload,
   UserCheck,
   Video,
+  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -43,11 +48,13 @@ import { trackAnalyticsEvent } from "@/lib/analytics";
 import { fetchCurrentUser, type AuthUser } from "@/lib/auth";
 import {
   createBooking,
+  formatFileSize,
+  openMedicalHistoryFile,
   trackBooking,
   type BookingRecord,
   type BookingStatus,
 } from "@/lib/bookings";
-import { clinicServices } from "@/lib/services-data";
+import { clinicServices, getServiceFeeInfo } from "@/lib/services-data";
 import { cn } from "@/lib/utils";
 
 const clinicTimeSlots = [
@@ -140,9 +147,7 @@ export function BookingFlow() {
       ? initialService
       : services[0],
   );
-  const selectedServiceInfo = clinicServices.find(
-    (item) => item.title === service,
-  );
+  const servicePricing = getServiceFeeInfo(service);
   const [mode, setMode] = useState<
     "Online consultation" | "In-clinic consultation"
   >("Online consultation");
@@ -156,6 +161,9 @@ export function BookingFlow() {
   const [patientPhone, setPatientPhone] = useState("");
   const [patientEmail, setPatientEmail] = useState("");
   const [patientNote, setPatientNote] = useState("");
+  const [medicalHistory, setMedicalHistory] = useState("");
+  const [medicalFiles, setMedicalFiles] = useState<File[]>([]);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmedBooking, setConfirmedBooking] =
@@ -198,6 +206,49 @@ export function BookingFlow() {
     });
   }, []);
 
+  function handleMedicalFilesChange(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+
+    const allowedExtensions = ["pdf", "jpg", "jpeg", "png", "webp"];
+    const maxFileSizeBytes = 10 * 1024 * 1024;
+    const maxFiles = 5;
+
+    const nextFiles = [...medicalFiles];
+    let errorMsg: string | null = null;
+
+    for (const file of Array.from(fileList)) {
+      const ext = file.name.split(".").pop()?.toLowerCase() || "";
+      if (!allowedExtensions.includes(ext)) {
+        errorMsg =
+          "Only PDF, JPG, JPEG, PNG, or WEBP files are allowed for medical records.";
+        continue;
+      }
+      if (file.size > maxFileSizeBytes) {
+        errorMsg = `"${file.name}" exceeds the 10 MB file size limit.`;
+        continue;
+      }
+      if (nextFiles.length >= maxFiles) {
+        errorMsg = `You can upload up to ${maxFiles} medical documents per booking.`;
+        break;
+      }
+      const alreadyAdded = nextFiles.some(
+        (existing) =>
+          existing.name === file.name && existing.size === file.size,
+      );
+      if (!alreadyAdded) {
+        nextFiles.push(file);
+      }
+    }
+
+    setFileError(errorMsg);
+    setMedicalFiles(nextFiles);
+  }
+
+  function removeMedicalFile(index: number) {
+    setMedicalFiles((prev) => prev.filter((_, i) => i !== index));
+    setFileError(null);
+  }
+
   async function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedDate || !selectedTime) return;
@@ -209,12 +260,16 @@ export function BookingFlow() {
       const res = await createBooking({
         service_name: service,
         consultation_mode: mode,
+        consultation_fee: servicePricing.feeAmount,
         appointment_date: format(selectedDate, "yyyy-MM-dd"),
         appointment_time: selectedTime,
         guest_name: patientName.trim(),
         guest_email: patientEmail.trim(),
         guest_phone: patientPhone.trim(),
         notes: patientNote.trim() || undefined,
+        medical_history: medicalHistory.trim() || undefined,
+        medical_history_files:
+          medicalFiles.length > 0 ? medicalFiles : undefined,
       });
       setConfirmedBooking(res.booking);
       setStep(3);
@@ -225,6 +280,7 @@ export function BookingFlow() {
         metadata: {
           service_name: service,
           consultation_mode: mode,
+          consultation_fee: res.booking.consultation_fee,
           booking_type: res.booking.booking_type,
         },
       });
@@ -232,7 +288,7 @@ export function BookingFlow() {
       setSubmitError(
         err instanceof ApiError
           ? err.message
-          : "Could not submit booking request. Please try again.",
+          : "Could not complete booking. Please try again.",
       );
     } finally {
       setSubmitting(false);
@@ -397,11 +453,60 @@ export function BookingFlow() {
                     <strong className="text-foreground">Mode:</strong>{" "}
                     {trackedBooking.consultation_mode}
                   </p>
+                  <p>
+                    <strong className="text-foreground">
+                      Consultation Fee:
+                    </strong>{" "}
+                    ₹{trackedBooking.consultation_fee}
+                    {trackedBooking.fee_label
+                      ? ` (${trackedBooking.fee_label})`
+                      : ""}{" "}
+                    ·{" "}
+                    <span className="font-medium text-amber-800">
+                      Pay at clinic / Pay later
+                    </span>
+                  </p>
                   {trackedBooking.notes && (
                     <p>
                       <strong className="text-foreground">Notes:</strong>{" "}
                       {trackedBooking.notes}
                     </p>
+                  )}
+                  {trackedBooking.medical_history && (
+                    <p>
+                      <strong className="text-foreground">
+                        Medical History:
+                      </strong>{" "}
+                      {trackedBooking.medical_history}
+                    </p>
+                  )}
+                  {trackedBooking.medical_history_files?.length > 0 && (
+                    <div className="pt-1">
+                      <strong className="text-foreground">
+                        Attached Reports:
+                      </strong>
+                      <div className="mt-1.5 flex flex-wrap gap-2">
+                        {trackedBooking.medical_history_files.map((file) => (
+                          <button
+                            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-primary hover:bg-muted"
+                            key={`${file.index}-${file.name}`}
+                            onClick={() =>
+                              void openMedicalHistoryFile({
+                                scope: "track",
+                                bookingCode: trackedBooking.booking_code,
+                                email: trackEmail,
+                                fileIndex: file.index,
+                                fileName: file.name,
+                              })
+                            }
+                            type="button"
+                          >
+                            <Paperclip className="size-3" />
+                            {file.name} ({formatFileSize(file.size)})
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
                 </CardContent>
               </Card>
@@ -527,11 +632,9 @@ export function BookingFlow() {
                           <CardDescription className="flex items-center gap-1.5">
                             <Video className="size-3.5" /> {mode} · 30 minutes
                           </CardDescription>
-                          {selectedServiceInfo && (
-                            <span className="mt-1 inline-block w-fit rounded-full bg-[#f5ebd2] px-2.5 py-0.5 text-[11px] font-semibold text-[#7d5812]">
-                              Fee: {selectedServiceInfo.feeLabel} (Pay at clinic)
-                            </span>
-                          )}
+                          <span className="mt-1 inline-block w-fit rounded-full bg-[#f5ebd2] px-2.5 py-0.5 text-[11px] font-semibold text-[#7d5812]">
+                            Fee: {servicePricing.feeLabel} (Pay at clinic)
+                          </span>
                         </CardHeader>
                         <CardContent className="flex flex-col gap-4">
                           <Field>
@@ -629,7 +732,7 @@ export function BookingFlow() {
                     className="mx-auto max-w-3xl px-5 py-7 sm:px-8 sm:py-9"
                     onSubmit={submitBooking}
                   >
-                    <Card className="mb-5 rounded-xl bg-muted/25 shadow-none">
+                    <Card className="mb-5 rounded-xl border-primary/15 bg-muted/25 shadow-none">
                       <CardContent className="flex flex-wrap items-center justify-between gap-4 py-4">
                         <div>
                           <p className="font-semibold text-primary">{service}</p>
@@ -638,8 +741,25 @@ export function BookingFlow() {
                               format(selectedDate, "EEEE, d MMMM yyyy")}{" "}
                             · {selectedTime} IST
                           </p>
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <Badge variant="secondary">{mode} · 30 min</Badge>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#f5ebd2] px-2.5 py-0.5 text-[11px] font-semibold text-[#7d5812]">
+                              Fee: {servicePricing.feeLabel}
+                            </span>
+                          </div>
                         </div>
-                        <Badge variant="secondary">{mode} · 30 min</Badge>
+                        <div className="rounded-xl border border-[#e3d3aa] bg-[#faf4e4] px-4 py-2.5 text-left sm:text-right">
+                          <p className="text-[11px] font-medium uppercase tracking-wider text-[#7d5812]">
+                            Consultation Fee
+                          </p>
+                          <p className="mt-0.5 flex items-center gap-0.5 text-xl font-bold text-primary sm:justify-end">
+                            <IndianRupee className="size-4" />
+                            {servicePricing.feeAmount}
+                          </p>
+                          <p className="text-[11px] text-[#7d5812]">
+                            Pay at clinic / Pay later
+                          </p>
+                        </div>
                       </CardContent>
                     </Card>
 
@@ -676,8 +796,8 @@ export function BookingFlow() {
                     <FieldSet>
                       <FieldLegend>Patient information</FieldLegend>
                       <FieldDescription>
-                        Share your contact details so the clinic can confirm
-                        your request.
+                        Share your contact details and optional medical history
+                        to book your appointment.
                       </FieldDescription>
                       <FieldGroup className="mt-5 grid gap-x-5 gap-y-4 sm:grid-cols-2">
                         <Field>
@@ -733,14 +853,137 @@ export function BookingFlow() {
                             </span>
                           </FieldLabel>
                           <Textarea
-                            className="min-h-24"
+                            className="min-h-20"
                             id="patient-note"
                             name="note"
                             onChange={(e) => setPatientNote(e.target.value)}
-                            placeholder="Please avoid sharing urgent or sensitive medical details here."
+                            placeholder="Share current symptoms, preferred call window, or questions."
                             value={patientNote}
                           />
                         </Field>
+
+                        <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4 sm:col-span-2">
+                          <div>
+                            <h3 className="text-sm font-semibold text-primary">
+                              Previous Medical History{" "}
+                              <span className="font-normal text-muted-foreground">
+                                (optional)
+                              </span>
+                            </h3>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              Add details about past diagnoses, ongoing
+                              medicines, or upload old reports & prescriptions so
+                              Dr. Abhishek can review them before your visit.
+                            </p>
+                          </div>
+
+                          <Field>
+                            <FieldLabel htmlFor="medical-history-text">
+                              Past Medical History / Medications
+                            </FieldLabel>
+                            <Textarea
+                              className="min-h-24 bg-background"
+                              id="medical-history-text"
+                              name="medical_history"
+                              onChange={(e) =>
+                                setMedicalHistory(e.target.value)
+                              }
+                              placeholder="e.g., Diabetes since 2021, taking Metformin 500mg, past ECG or blood report findings, allergies..."
+                              value={medicalHistory}
+                            />
+                          </Field>
+
+                          <Field>
+                            <FieldLabel htmlFor="medical-history-files">
+                              Upload Reports or Prescriptions (PDF, JPG, PNG,
+                              WEBP · up to 5 files, max 10 MB each)
+                            </FieldLabel>
+                            <label
+                              className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-primary/35 bg-background px-4 py-5 text-center transition-colors hover:border-primary hover:bg-primary/5"
+                              htmlFor="medical-history-files"
+                            >
+                              <span className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary">
+                                <Upload className="size-4" />
+                              </span>
+                              <div className="text-xs">
+                                <span className="font-semibold text-primary">
+                                  Click to upload medical files
+                                </span>{" "}
+                                <span className="text-muted-foreground">
+                                  (prescriptions, lab reports, scans)
+                                </span>
+                              </div>
+                              <input
+                                accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                className="sr-only"
+                                id="medical-history-files"
+                                multiple
+                                onChange={(e) => {
+                                  handleMedicalFilesChange(e.target.files);
+                                  e.target.value = "";
+                                }}
+                                type="file"
+                              />
+                            </label>
+
+                            {fileError && (
+                              <p className="mt-1.5 text-xs text-destructive">
+                                {fileError}
+                              </p>
+                            )}
+
+                            {medicalFiles.length > 0 && (
+                              <ul className="mt-2.5 space-y-2">
+                                {medicalFiles.map((file, idx) => (
+                                  <li
+                                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                                    key={`${file.name}-${file.size}-${idx}`}
+                                  >
+                                    <div className="flex min-w-0 items-center gap-2">
+                                      <FileText className="size-4 shrink-0 text-primary" />
+                                      <span className="truncate font-medium text-foreground">
+                                        {file.name}
+                                      </span>
+                                      <span className="shrink-0 text-muted-foreground">
+                                        ({formatFileSize(file.size)})
+                                      </span>
+                                    </div>
+                                    <button
+                                      aria-label={`Remove ${file.name}`}
+                                      className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                      onClick={() => removeMedicalFile(idx)}
+                                      type="button"
+                                    >
+                                      <X className="size-3.5" />
+                                    </button>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </Field>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e3d3aa] bg-[#faf4e4]/80 px-4 py-3 text-xs sm:col-span-2">
+                          <div>
+                            <p className="font-semibold text-primary">
+                              Payable Fee: ₹{servicePricing.feeAmount}{" "}
+                              <span className="font-normal text-muted-foreground">
+                                ({servicePricing.feeLabel})
+                              </span>
+                            </p>
+                            <p className="mt-0.5 text-muted-foreground">
+                              Pay at clinic / after slot confirmation — online
+                              payment gateway will be added soon.
+                            </p>
+                          </div>
+                          <Badge
+                            className="border-[#d4ba77] bg-white text-[#7d5812]"
+                            variant="outline"
+                          >
+                            Pay Later · No Advance Needed
+                          </Badge>
+                        </div>
+
                         <Field className="sm:col-span-2" orientation="horizontal">
                           <input
                             className="mt-0.5 size-4 accent-primary"
@@ -753,8 +996,8 @@ export function BookingFlow() {
                             className="font-normal leading-5"
                             htmlFor="booking-consent"
                           >
-                            The clinic may contact me about this appointment
-                            request. I understand this is not emergency care.
+                            The clinic may contact me about this appointment. I
+                            understand this is not emergency care.
                           </FieldLabel>
                         </Field>
                       </FieldGroup>
@@ -769,19 +1012,18 @@ export function BookingFlow() {
                         <ArrowLeft data-icon="inline-start" /> Back
                       </Button>
                       <Button
-                        className="rounded-full px-5"
+                        className="rounded-full px-6"
                         disabled={submitting}
                         type="submit"
                       >
                         {submitting ? (
                           <>
                             <Loader2 className="size-4 animate-spin" />{" "}
-                            Submitting...
+                            Booking...
                           </>
                         ) : (
                           <>
-                            Request appointment{" "}
-                            <ArrowRight data-icon="inline-end" />
+                            Book Now <ArrowRight data-icon="inline-end" />
                           </>
                         )}
                       </Button>
@@ -800,12 +1042,13 @@ export function BookingFlow() {
                       <Check className="size-7" />
                     </span>
                     <h2 className="mt-5 font-serif text-3xl text-primary">
-                      Booking Requested,{" "}
+                      Appointment Booked,{" "}
                       {confirmedBooking.guest_name.split(" ")[0]}!
                     </h2>
                     <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                      Save your Booking Code below. Our clinic team will review
-                      and confirm your slot shortly.
+                      Save your Booking Code below. Your consultation fee is
+                      saved for payment at the clinic — our team will confirm
+                      your slot shortly.
                     </p>
                     <Card className="mt-7 text-left shadow-none">
                       <CardHeader className="flex flex-row items-center justify-between gap-3">
@@ -840,6 +1083,39 @@ export function BookingFlow() {
                           {confirmedBooking.appointment_time} IST ·{" "}
                           {confirmedBooking.consultation_mode}
                         </p>
+                        <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                          <IndianRupee className="size-4" />
+                          <span className="font-semibold text-foreground">
+                            ₹{confirmedBooking.consultation_fee}
+                          </span>
+                          {confirmedBooking.fee_label && (
+                            <span>({confirmedBooking.fee_label})</span>
+                          )}
+                          <span className="rounded-full bg-[#f5ebd2] px-2 py-0.5 text-[11px] font-semibold text-[#7d5812]">
+                            Pay at clinic / Pay later
+                          </span>
+                        </p>
+                        {(confirmedBooking.medical_history ||
+                          confirmedBooking.medical_history_files?.length >
+                            0) && (
+                          <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
+                            <p className="font-semibold text-foreground">
+                              Medical History Saved
+                            </p>
+                            {confirmedBooking.medical_history && (
+                              <p className="mt-1">
+                                {confirmedBooking.medical_history}
+                              </p>
+                            )}
+                            {confirmedBooking.medical_history_files?.length >
+                              0 && (
+                              <p className="mt-1 font-medium text-primary">
+                                {confirmedBooking.medical_history_files.length}{" "}
+                                medical report(s) attached
+                              </p>
+                            )}
+                          </div>
+                        )}
                         <p className="border-t border-border pt-3 text-xs text-muted-foreground">
                           Booked as{" "}
                           <strong className="capitalize">
@@ -881,6 +1157,9 @@ export function BookingFlow() {
                           setSelectedDate(undefined);
                           setSelectedTime("");
                           setPatientNote("");
+                          setMedicalHistory("");
+                          setMedicalFiles([]);
+                          setFileError(null);
                           setConfirmedBooking(null);
                         }}
                         type="button"

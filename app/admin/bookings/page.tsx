@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { CalendarDays, Clock3, Loader2, Search } from "lucide-react"
+import { CalendarDays, Clock3, IndianRupee, Loader2, Paperclip, Search } from "lucide-react"
 import { AdminShell } from "@/components/admin/admin-shell"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input"
 import { PaginationControls } from "@/components/ui/pagination-controls"
 import {
   fetchAdminBookings,
+  formatFileSize,
+  openMedicalHistoryFile,
   updateAdminBookingStatus,
   type BookingRecord,
   type BookingStatus,
@@ -77,7 +79,7 @@ export default function AdminBookingsPage() {
 
   return (
     <AdminShell
-      description="Manage all guest and registered patient appointment requests (no payment flow)."
+      description="Manage all guest and registered patient bookings, consultation fees, and attached medical history."
       title="Bookings Management"
     >
       <div className="space-y-5">
@@ -139,7 +141,7 @@ export default function AdminBookingsPage() {
         <Card className="rounded-2xl border-border bg-card shadow-none">
           <CardHeader>
             <CardTitle className="font-serif text-lg text-primary">
-              Appointment Requests
+              Appointments
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -190,11 +192,47 @@ export default function AdminBookingsPage() {
                           <Clock3 className="size-3.5" /> {b.appointment_time} ·{" "}
                           {b.consultation_mode}
                         </span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#f5ebd2] px-2 py-0.5 font-semibold text-[#7d5812]">
+                          <IndianRupee className="size-3" />
+                          {b.consultation_fee ?? 0}
+                          {b.fee_label ? ` (${b.fee_label})` : ""} ·{" "}
+                          <span className="capitalize">{b.payment_status || "pending"}</span>
+                        </span>
                       </p>
                       {b.notes && (
                         <p className="pt-1 text-xs italic text-muted-foreground">
                           Note: {b.notes}
                         </p>
+                      )}
+                      {b.medical_history && (
+                        <p className="rounded-lg border border-border/70 bg-background/70 px-3 py-2 text-xs text-muted-foreground">
+                          <strong className="text-foreground">Medical History:</strong>{" "}
+                          {b.medical_history}
+                        </p>
+                      )}
+                      {b.medical_history_files?.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {b.medical_history_files.map((file) => (
+                            <button
+                              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-primary hover:bg-muted"
+                              key={`${file.index}-${file.name}`}
+                              onClick={() =>
+                                void openMedicalHistoryFile({
+                                  scope: "admin",
+                                  bookingId: b.id,
+                                  fileIndex: file.index,
+                                  fileName: file.name,
+                                }).catch(() =>
+                                  setFeedback("Could not open medical history file.")
+                                )
+                              }
+                              type="button"
+                            >
+                              <Paperclip className="size-3" />
+                              {file.name} ({formatFileSize(file.size)})
+                            </button>
+                          ))}
+                        </div>
                       )}
                     </div>
 

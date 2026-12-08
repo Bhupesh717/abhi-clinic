@@ -11,8 +11,9 @@ export type ClinicService = {
   image: string
   alt: string
   availableOnline: boolean
+  feeAmount: number
   feeLabel: string
-  ctaLabel: "Book Now" | "Request to Book"
+  ctaLabel: "Book Now"
   shortDescription: string
   highlights: string[]
 }
@@ -32,6 +33,7 @@ export const clinicServices: ClinicService[] = [
     image: "/images/services/cad-heart.jpg",
     alt: "Cardiovascular wellness and coronary artery support illustration",
     availableOnline: true,
+    feeAmount: 500,
     feeLabel: "₹500",
     ctaLabel: "Book Now",
     shortDescription:
@@ -49,6 +51,7 @@ export const clinicServices: ClinicService[] = [
     image: "/images/services/diabetes.jpg",
     alt: "Diabetes and metabolic wellness setup with glucose monitor and fresh herbs",
     availableOnline: true,
+    feeAmount: 200,
     feeLabel: "₹200 first, then ₹350",
     ctaLabel: "Book Now",
     shortDescription:
@@ -66,6 +69,7 @@ export const clinicServices: ClinicService[] = [
     image: "/images/services/hypertension.jpg",
     alt: "Blood pressure monitoring cuff, herbal tea, and wellness journal",
     availableOnline: true,
+    feeAmount: 200,
     feeLabel: "₹200 first, then ₹350",
     ctaLabel: "Book Now",
     shortDescription:
@@ -83,6 +87,7 @@ export const clinicServices: ClinicService[] = [
     image: "/images/services/female-problems.jpg",
     alt: "Women's hormonal wellness and botanical homeopathic care",
     availableOnline: true,
+    feeAmount: 200,
     feeLabel: "₹200 first, then ₹350",
     ctaLabel: "Book Now",
     shortDescription:
@@ -100,6 +105,7 @@ export const clinicServices: ClinicService[] = [
     image: "/images/services/kidney-ailments.jpg",
     alt: "Renal wellness illustration with water and botanical leaves",
     availableOnline: true,
+    feeAmount: 200,
     feeLabel: "₹200 first, then ₹350",
     ctaLabel: "Book Now",
     shortDescription:
@@ -117,8 +123,9 @@ export const clinicServices: ClinicService[] = [
     image: "/images/services/liver-disease.jpg",
     alt: "Liver health and natural homeopathic detox care illustration",
     availableOnline: true,
+    feeAmount: 200,
     feeLabel: "First Consultation ₹200 · Then ₹500",
-    ctaLabel: "Request to Book",
+    ctaLabel: "Book Now",
     shortDescription:
       "Targeted care for fatty liver patterns, bilirubin balance, and digestive-hepatic vitality with structured follow-up.",
     highlights: [
@@ -134,6 +141,7 @@ export const clinicServices: ClinicService[] = [
     image: "/images/services/bone-ligament.jpg",
     alt: "Orthopedic joint and ligament recovery illustration",
     availableOnline: true,
+    feeAmount: 300,
     feeLabel: "₹300",
     ctaLabel: "Book Now",
     shortDescription:
@@ -151,6 +159,7 @@ export const clinicServices: ClinicService[] = [
     image: "/images/services/child-growth.svg",
     alt: "Child growth milestones and gentle pediatric wellness illustration",
     availableOnline: true,
+    feeAmount: 300,
     feeLabel: "₹300",
     ctaLabel: "Book Now",
     shortDescription:
@@ -168,6 +177,7 @@ export const clinicServices: ClinicService[] = [
     image: "/images/services/digestive-care.jpg",
     alt: "Soothing herbal tea and digestive wellness botanicals",
     availableOnline: true,
+    feeAmount: 300,
     feeLabel: "₹300",
     ctaLabel: "Book Now",
     shortDescription:
@@ -185,6 +195,7 @@ export const clinicServices: ClinicService[] = [
     image: "/images/services/mens-issues.svg",
     alt: "Dignified men's health and vitality consultation illustration",
     availableOnline: true,
+    feeAmount: 300,
     feeLabel: "₹300",
     ctaLabel: "Book Now",
     shortDescription:
@@ -202,6 +213,7 @@ export const clinicServices: ClinicService[] = [
     image: "/images/services/skin-hair.svg",
     alt: "Botanical skin and hair wellness serum bottle with aloe and rosemary",
     availableOnline: false,
+    feeAmount: 200,
     feeLabel: "₹200",
     ctaLabel: "Book Now",
     shortDescription:
@@ -213,3 +225,33 @@ export const clinicServices: ClinicService[] = [
     ],
   },
 ]
+
+const extraServicePricing: Record<
+  string,
+  { feeAmount: number; feeLabel: string }
+> = {
+  "Heart & Lifestyle Care": {
+    feeAmount: 200,
+    feeLabel: "₹200 first, then ₹350",
+  },
+}
+
+export function getServiceFeeInfo(serviceName: string): {
+  feeAmount: number
+  feeLabel: string
+} {
+  const matched = clinicServices.find((item) => item.title === serviceName)
+  if (matched) {
+    return {
+      feeAmount: matched.feeAmount,
+      feeLabel: matched.feeLabel,
+    }
+  }
+
+  return (
+    extraServicePricing[serviceName] ?? {
+      feeAmount: 200,
+      feeLabel: "₹200",
+    }
+  )
+}

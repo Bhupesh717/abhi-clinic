@@ -1,7 +1,17 @@
-import { apiRequest } from '@/lib/api';
+import { apiRequest, getAuthToken } from '@/lib/api';
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') || 'http://localhost:8000/api';
 
 export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
 export type BookingType = 'guest' | 'registered';
+
+export interface MedicalHistoryFileItem {
+  index: number;
+  name: string;
+  mime: string;
+  size: number;
+}
 
 export interface BookingRecord {
   id: number;
@@ -13,9 +23,14 @@ export interface BookingRecord {
   guest_phone: string;
   service_name: string;
   consultation_mode: string;
+  consultation_fee: number;
+  fee_label: string | null;
+  payment_status: string;
   appointment_date: string;
   appointment_time: string;
   notes: string | null;
+  medical_history: string | null;
+  medical_history_files: MedicalHistoryFileItem[];
   status: BookingStatus;
   created_at: string;
   user?: {
@@ -29,9 +44,12 @@ export interface BookingRecord {
 export interface CreateBookingPayload {
   service_name: string;
   consultation_mode: 'Online consultation' | 'In-clinic consultation';
+  consultation_fee?: number;
   appointment_date: string;
   appointment_time: string;
   notes?: string;
+  medical_history?: string;
+  medical_history_files?: File[];
   guest_name: string;
   guest_email: string;
   guest_phone: string;
@@ -40,12 +58,104 @@ export interface CreateBookingPayload {
 export async function createBooking(
   payload: CreateBookingPayload
 ): Promise<{ message: string; booking: BookingRecord }> {
+  const hasFiles = Boolean(payload.medical_history_files?.length);
+
+  if (hasFiles) {
+    const formData = new FormData();
+    formData.append('service_name', payload.service_name);
+    formData.append('consultation_mode', payload.consultation_mode);
+    if (payload.consultation_fee !== undefined) {
+      formData.append('consultation_fee', String(payload.consultation_fee));
+    }
+    formData.append('appointment_date', payload.appointment_date);
+    formData.append('appointment_time', payload.appointment_time);
+    formData.append('guest_name', payload.guest_name);
+    formData.append('guest_email', payload.guest_email);
+    formData.append('guest_phone', payload.guest_phone);
+    if (payload.notes) {
+      formData.append('notes', payload.notes);
+    }
+    if (payload.medical_history) {
+      formData.append('medical_history', payload.medical_history);
+    }
+    payload.medical_history_files?.forEach((file) => {
+      formData.append('medical_history_files[]', file);
+    });
+
+    return apiRequest<{ message: string; booking: BookingRecord }>('/bookings', {
+      method: 'POST',
+      scope: 'user',
+      withAuth: true,
+      body: formData,
+    });
+  }
+
+  const { medical_history_files: _unused, ...jsonPayload } = payload;
+
   return apiRequest<{ message: string; booking: BookingRecord }>('/bookings', {
     method: 'POST',
     scope: 'user',
     withAuth: true,
-    body: payload,
+    body: jsonPayload,
   });
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export async function openMedicalHistoryFile(params: {
+  fileIndex: number;
+  fileName?: string;
+  scope: 'user' | 'admin' | 'track';
+  bookingId?: number;
+  bookingCode?: string;
+  email?: string;
+}): Promise<void> {
+  const headers = new Headers();
+  let url = '';
+
+  if (params.scope === 'admin' && params.bookingId !== undefined) {
+    const token = getAuthToken('admin');
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    url = `${API_BASE_URL}/admin/bookings/${params.bookingId}/medical-files/${params.fileIndex}`;
+  } else if (params.scope === 'user' && params.bookingId !== undefined) {
+    const token = getAuthToken('user');
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    url = `${API_BASE_URL}/my-bookings/${params.bookingId}/medical-files/${params.fileIndex}`;
+  } else if (params.scope === 'track' && params.bookingCode && params.email) {
+    const query = new URLSearchParams({
+      booking_code: params.bookingCode.trim(),
+      email: params.email.trim(),
+      index: String(params.fileIndex),
+    });
+    url = `${API_BASE_URL}/bookings/track/medical-file?${query.toString()}`;
+  } else {
+    throw new Error('Missing parameters to download medical history file.');
+  }
+
+  const response = await fetch(url, { headers });
+  if (!response.ok) {
+    throw new Error('Could not open medical document.');
+  }
+
+  const blob = await response.blob();
+  const blobUrl = URL.createObjectURL(blob);
+  const popup = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+
+  if (!popup) {
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = params.fileName || 'medical-history';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
 }
 
 export async function trackBooking(

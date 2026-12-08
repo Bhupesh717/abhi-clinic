@@ -147,7 +147,7 @@ export function SiteFooter() {
               className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-95"
               href="/booking"
             >
-              Request Appointment <ArrowUpRight className="size-4" />
+              Book Now <ArrowUpRight className="size-4" />
             </Link>
             <p className="mt-4 flex items-start gap-2 text-[11px] leading-4 text-muted-foreground">
               <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary/70" />

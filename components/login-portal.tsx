@@ -8,10 +8,12 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
+  IndianRupee,
   KeyRound,
   Loader2,
   LogOut,
   Mail,
+  Paperclip,
   Phone,
   ShieldCheck,
   User,
@@ -19,7 +21,6 @@ import {
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { PaginationControls } from "@/components/ui/pagination-controls"
 import { ApiError } from "@/lib/api"
@@ -34,6 +35,8 @@ import {
 import {
   cancelMyBooking,
   fetchMyBookings,
+  formatFileSize,
+  openMedicalHistoryFile,
   type BookingRecord,
   type BookingStatus,
 } from "@/lib/bookings"
@@ -412,7 +415,43 @@ export function LoginPortal() {
                               <Clock3 className="size-3.5" /> {item.appointment_time} IST ·{" "}
                               {item.consultation_mode}
                             </span>
+                            <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                              <IndianRupee className="size-3.5 text-[#7d5812]" />
+                              {item.consultation_fee ?? 0}
+                              {item.fee_label ? ` (${item.fee_label})` : ""} ·{" "}
+                              <span className="text-[#7d5812]">Pay at clinic</span>
+                            </span>
                           </div>
+                          {item.medical_history && (
+                            <p className="mt-2 rounded-lg bg-background/80 p-2 text-[11px] text-muted-foreground">
+                              <strong className="text-foreground">Medical History:</strong>{" "}
+                              {item.medical_history}
+                            </p>
+                          )}
+                          {item.medical_history_files?.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {item.medical_history_files.map((file) => (
+                                <button
+                                  className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-primary hover:bg-muted"
+                                  key={`${file.index}-${file.name}`}
+                                  onClick={() =>
+                                    void openMedicalHistoryFile({
+                                      scope: "user",
+                                      bookingId: item.id,
+                                      fileIndex: file.index,
+                                      fileName: file.name,
+                                    }).catch(() =>
+                                      setError("Could not open medical history file.")
+                                    )
+                                  }
+                                  type="button"
+                                >
+                                  <Paperclip className="size-3" />
+                                  {file.name} ({formatFileSize(file.size)})
+                                </button>
+                              ))}
+                            </div>
+                          )}
                           {(item.status === "pending" || item.status === "confirmed") && (
                             <div className="mt-3 flex justify-end">
                               <Button
@@ -499,20 +538,19 @@ export function LoginPortal() {
               )}
             </div>
           ) : (
-            <div>
-              <Card className="border-0 bg-transparent p-0 shadow-none">
-                <CardHeader className="px-0 pb-4 pt-0">
-                  <CardTitle className="font-serif text-2xl text-primary sm:text-3xl">
-                    {step === "email" ? "Sign in with Email OTP" : "Enter Verification Code"}
-                  </CardTitle>
-                  <CardDescription>
-                    {step === "email"
-                      ? "Enter your email address to receive a 6-digit one-time passcode."
-                      : `We sent a 6-digit OTP to ${email}.`}
-                  </CardDescription>
-                </CardHeader>
+            <div className="flex h-full flex-col justify-center gap-4">
+              <div className="space-y-1 pb-2">
+                <h2 className="font-serif text-2xl font-medium leading-snug text-primary sm:text-3xl">
+                  {step === "email" ? "Sign in with Email OTP" : "Enter Verification Code"}
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  {step === "email"
+                    ? "Enter your email address to receive a 6-digit one-time passcode."
+                    : `We sent a 6-digit OTP to ${email}.`}
+                </p>
+              </div>
 
-                <CardContent className="px-0 pb-0">
+              <div>
                   {error && (
                     <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs text-destructive">
                       {error}
@@ -672,8 +710,7 @@ export function LoginPortal() {
                       Admin Login →
                     </Link>
                   </div>
-                </CardContent>
-              </Card>
+              </div>
             </div>
           )}
         </div>

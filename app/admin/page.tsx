@@ -195,9 +195,14 @@ export default function AdminDashboardPage() {
                           <p className="mt-1 text-sm font-medium text-foreground">
                             {b.guest_name} — {b.service_name}
                           </p>
-                          <p className="mt-0.5 flex items-center gap-2 text-muted-foreground">
+                          <p className="mt-0.5 flex flex-wrap items-center gap-2 text-muted-foreground">
                             <Clock3 className="size-3.5" />
-                            {b.appointment_date} · {b.appointment_time} · {b.consultation_mode}
+                            <span>
+                              {b.appointment_date} · {b.appointment_time} · {b.consultation_mode}
+                            </span>
+                            <span className="rounded-full bg-[#f5ebd2] px-2 py-0.5 text-[11px] font-semibold text-[#7d5812]">
+                              ₹{b.consultation_fee ?? 0}
+                            </span>
                           </p>
                         </div>
                         <Badge
