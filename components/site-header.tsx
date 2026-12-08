@@ -138,10 +138,15 @@ export function SiteHeader() {
 
           <div className="flex items-center gap-2.5">
             <Link
-              href="/login"
+              href={authUser ? "/my-bookings" : "/login"}
               className={cn(
                 buttonVariants({
-                  variant: pathname === "/login" ? "secondary" : "outline",
+                  variant:
+                    pathname === "/login" ||
+                    pathname === "/my-bookings" ||
+                    pathname === "/profile"
+                      ? "secondary"
+                      : "outline",
                   size: "sm",
                 }),
                 "hidden h-9 rounded-full border-primary/20 px-4 text-xs font-semibold text-primary hover:bg-primary/5 lg:inline-flex",
@@ -214,7 +219,7 @@ export function SiteHeader() {
               })}
               <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3">
                 <Link
-                  href="/login"
+                  href={authUser ? "/my-bookings" : "/login"}
                   onClick={() => setMenuOpen(false)}
                   className={cn(
                     buttonVariants({ variant: "outline" }),

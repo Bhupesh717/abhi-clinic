@@ -183,22 +183,49 @@ export async function trackBooking(
   );
 }
 
+export interface MyBookingsSummary {
+  total: number;
+  pending: number;
+  confirmed: number;
+  completed: number;
+  cancelled: number;
+  reports_count: number;
+}
+
 export async function fetchMyBookings(
   page = 1,
-  perPage = 6
-): Promise<PaginatedBookings> {
+  perPage = 10,
+  filters?: { status?: string; search?: string }
+): Promise<{ bookings: PaginatedBookings; summary: MyBookingsSummary }> {
   const query = new URLSearchParams({
     page: String(page),
     per_page: String(perPage),
   });
-  const res = await apiRequest<{ bookings: PaginatedBookings }>(
-    `/my-bookings?${query.toString()}`,
-    {
-      scope: 'user',
-      withAuth: true,
-    }
-  );
-  return res.bookings;
+  if (filters?.status && filters.status !== 'all') {
+    query.set('status', filters.status);
+  }
+  if (filters?.search?.trim()) {
+    query.set('search', filters.search.trim());
+  }
+  const res = await apiRequest<{
+    bookings: PaginatedBookings;
+    summary?: MyBookingsSummary;
+  }>(`/my-bookings?${query.toString()}`, {
+    scope: 'user',
+    withAuth: true,
+  });
+  const fallbackSummary: MyBookingsSummary = {
+    total: res.bookings.total,
+    pending: 0,
+    confirmed: 0,
+    completed: 0,
+    cancelled: 0,
+    reports_count: 0,
+  };
+  return {
+    bookings: res.bookings,
+    summary: res.summary ?? fallbackSummary,
+  };
 }
 
 export async function cancelMyBooking(

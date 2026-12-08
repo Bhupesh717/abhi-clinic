@@ -14,6 +14,7 @@ const quickLinks = [
   { href: "/services", label: "Services" },
   { href: "/blog", label: "Blog" },
   { href: "/contact", label: "Contact" },
+  { href: "/my-bookings", label: "My Bookings" },
   { href: "/login", label: "Log In" },
 ]
 

@@ -1183,7 +1183,7 @@ export function BookingFlow() {
                             buttonVariants({ variant: "outline" }),
                             "rounded-full",
                           )}
-                          href="/login"
+                          href="/my-bookings"
                         >
                           View My Bookings
                         </Link>
